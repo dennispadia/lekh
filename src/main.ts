@@ -38,6 +38,7 @@ import { editablePublishingBlockAtStart, hasInteractivePublishing, includeMarkdo
 import { publishingTemplateMarkdown, publishingTemplates, variantInsertionTemplate } from '../lib/publishing-templates.js';
 import { publishingIcon } from '../lib/publishing-icons.js';
 import { AlertNode } from './alert-node.js';
+import { DetailsNode, setDetailsEditable } from './details-node.js';
 import { EditablePublishing, documentVariantOptions, setPublishingEditable } from './editable-publishing.js';
 import { EditorHints } from './editor-hints.js';
 import { synchronizeDocumentScroll } from './synchronized-scroll.js';
@@ -125,7 +126,7 @@ const structureMenuHTML = `<div class="menu-section" role="presentation">Structu
   ${menuItem('data-action="insert:toc"', icon('contents'), 'Table of contents', 'Insert a linked table of contents, or refresh the existing one.')}
   ${menuItem('data-action="insert:mermaid"', icon('diagram'), 'Mermaid diagram', 'Flowcharts, sequence and other diagrams written as text.')}
   ${menuItem('data-command="rule"', icon('rule'), 'Horizontal rule', 'Divide sections with a horizontal line.')}
-  ${templateItem('publishing-metadata')}${templateItem('publishing-image')}${templateItem('publishing-include')}`;
+  ${templateItem('publishing-metadata')}${templateItem('publishing-image')}${templateItem('publishing-include')}${templateItem('publishing-details')}`;
 const interactiveMenuHTML = `<div class="menu-section" role="presentation">Interactive \u00b7 HTML export only</div>
   ${templateItem('publishing-tabs')}${templateItem('publishing-selector')}`;
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -816,6 +817,7 @@ function createEditor(content: string, id = documentId, host = visual): Editor {
     TableKit.configure({ table: { resizable: false } }),
     TaskList, TaskItem.configure({ nested: true }), ContentsNode,
     AlertNode.configure({ schema: () => created.schema }),
+    DetailsNode.configure({ schema: () => created.schema }),
     EditablePublishing.configure({
       schema: () => created.schema, documentId: id,
       reportError: message => notify(message, true),
@@ -1217,6 +1219,7 @@ function activateTab(id: string): void {
   searchIndex = -1;
   element('find-result').textContent = '';
   editor.setEditable(!busy, false);
+  setDetailsEditable(editor, !busy);
   source.readOnly = busy;
   update();
 }
@@ -1397,7 +1400,7 @@ function resetVisual(content: string): void {
   visual.replaceChildren();
   editor = createEditor(content);
   if (activeTab) { activeTab.editor = editor; activeTab.visualMarkdown = content; }
-  if (busy) editor.setEditable(false, false);
+  if (busy) { editor.setEditable(false, false); setDetailsEditable(editor, false); }
 }
 
 function notify(message: string, error = false): void {
@@ -2443,9 +2446,10 @@ async function run(operation: () => Promise<unknown>): Promise<void> {
   for (const tab of tabs) {
     tab.editor.setEditable(false, false);
     setPublishingEditable(tab.editor, false);
+    setDetailsEditable(tab.editor, false);
     tab.source.readOnly = true;
   }
-  if (!tabs.length) { editor.setEditable(false, false); setPublishingEditable(editor, false); source.readOnly = true; }
+  if (!tabs.length) { editor.setEditable(false, false); setPublishingEditable(editor, false); setDetailsEditable(editor, false); source.readOnly = true; }
   try { await operation(); }
   catch (error) { notify(error instanceof Error ? error.message : String(error), true); }
   finally {
@@ -2455,9 +2459,10 @@ async function run(operation: () => Promise<unknown>): Promise<void> {
     for (const tab of tabs) {
       tab.editor.setEditable(true, false);
       setPublishingEditable(tab.editor, true);
+      setDetailsEditable(tab.editor, true);
       tab.source.readOnly = false;
     }
-    if (!tabs.length) { editor.setEditable(true, false); setPublishingEditable(editor, true); source.readOnly = false; }
+    if (!tabs.length) { editor.setEditable(true, false); setPublishingEditable(editor, true); setDetailsEditable(editor, true); source.readOnly = false; }
     if (focusedTab && focusedTab === activeTab && source.hidden && mode === 'visual') {
       const scroll = visualScroll(focusedTab);
       const top = scroll.scrollTop;

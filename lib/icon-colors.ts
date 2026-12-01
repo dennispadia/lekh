@@ -4,7 +4,7 @@ const groups: Record<string, IconTone> = {
   task: 'format', quote: 'format', steps: 'format', checklist: 'format',
   plus: 'insert', folder: 'insert', image: 'insert', table: 'insert', link: 'insert', codeblock: 'insert',
   contents: 'insert', refresh: 'insert', diagram: 'insert', blocks: 'insert', block: 'insert',
-  rule: 'insert', metadata: 'insert', include: 'insert', tabs: 'insert', selector: 'insert', nextstepaction: 'insert',
+  rule: 'insert', metadata: 'insert', include: 'insert', details: 'insert', tabs: 'insert', selector: 'insert', nextstepaction: 'insert',
   save: 'insert', export: 'insert', html: 'insert', word: 'format', pdf: 'caution',
   delete: 'caution',
   check: 'review', learn: 'review', help: 'review', command: 'review',

@@ -1,9 +1,11 @@
 import MarkdownIt from 'markdown-it';
 import { hasInteractivePublishing, registerPublishing } from './publishing.js';
+import { registerDetails } from './details.js';
 
 function markdownParser(): MarkdownIt {
   const parser = new MarkdownIt({ html: false, linkify: true, breaks: false });
   registerPublishing(parser);
+  registerDetails(parser);
   parser.block.ruler.before('paragraph', 'lekh_toc_marker', (state, startLine, _endLine, silent) => {
     const line = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]);
     if (!/^<!-- \/?lekh:toc -->$/.test(line)) return false;

@@ -100,7 +100,7 @@ function quotedCallout(read: (index: number) => string | undefined): { end: numb
     if (fence) {
       if (marker && marker[1][0] === fence.character && marker[1].length >= fence.length && !marker[2].trim()) fence = undefined;
     } else {
-      const state: { touched: boolean; open: boolean } = comments(content, comment);
+      const state: { touched: boolean; open: boolean } = scanHtmlComments(content, comment);
       comment = state.open;
       if (!state.touched && marker && (marker[1][0] !== '`' || !marker[2].includes('`'))) {
         fence = { character: marker[1][0], length: marker[1].length };
@@ -110,7 +110,7 @@ function quotedCallout(read: (index: number) => string | undefined): { end: numb
   return { end: cursor, body: body.join('\n') };
 }
 
-function comments(line: string, open: boolean): { touched: boolean; open: boolean } {
+export function scanHtmlComments(line: string, open: boolean): { touched: boolean; open: boolean } {
   const markers = [...line.matchAll(/\\.|`+|<!--|-->/g)];
   const lastTicks = new Map<number, number>();
   for (const [index, marker] of markers.entries()) if (marker[0][0] === '`') lastTicks.set(marker[0].length, index);
@@ -158,7 +158,7 @@ function makeLines(source: string): Lines {
       if (marker && marker[1][0] === fence.character && marker[1].length >= fence.length && !marker[2].trim()) fence = undefined;
       continue;
     }
-    const commentState: { touched: boolean; open: boolean } = !comment && /^ {0,3}>/.test(line) ? { touched: false, open: false } : comments(line, comment);
+    const commentState: { touched: boolean; open: boolean } = !comment && /^ {0,3}>/.test(line) ? { touched: false, open: false } : scanHtmlComments(line, comment);
     comment = commentState.open;
     if (commentState.touched) {
       result.literal.add(index);
@@ -294,7 +294,7 @@ function docfxTabs(first: string, read: (index: number) => string | undefined, k
       continue;
     }
     if (!comment && /^(?: {4}|\t)/.test(line)) continue;
-    const commentState: { touched: boolean; open: boolean } = comments(line, comment);
+    const commentState: { touched: boolean; open: boolean } = scanHtmlComments(line, comment);
     comment = commentState.open;
     if (commentState.touched || !line.trim()) continue;
     if (!nested.length && line.length - line.trimStart().length < indent) return implicit ?? finish(cursor);
@@ -448,7 +448,7 @@ function prefixEnd(first: string, read: (index: number) => string | undefined): 
     if (fence) {
       if (marker && marker[1][0] === fence.character && marker[1].length >= fence.length && !marker[2].trim()) fence = undefined;
     } else {
-      const commentState: { touched: boolean; open: boolean } = comments(line, comment);
+      const commentState: { touched: boolean; open: boolean } = scanHtmlComments(line, comment);
       comment = commentState.open;
       if (commentState.touched) continue;
       if (marker && (marker[1][0] !== '`' || !marker[2].includes('`'))) fence = { character: marker[1][0], length: marker[1].length };
@@ -813,6 +813,22 @@ ${Object.entries(publishingCalloutPalette).map(([name, colors]) =>
 .publishing-tab-panel { color: var(--text, #263238); padding: .5em 1em; }
 .publishing-tab-panel[hidden] { display: none; }
 .publishing-tab-label { display: none; font-weight: 700; margin-bottom: .5em; }
+.lekh-details { color: var(--text, #263238); background: var(--paper, #fff); border: 1px solid var(--line, #dde5e5); border-radius: 6px; margin: 1em 0; overflow: hidden; }
+.lekh-details > summary, .lekh-details-summary { display: flex; align-items: center; gap: 8px; font-weight: 650; padding: .6em .9em; background: var(--soft, #f1f5f5); cursor: pointer; list-style: none; }
+.lekh-details > summary::-webkit-details-marker { display: none; }
+.lekh-details > summary::before { content: "\\25B8"; display: inline-block; color: var(--accent, #227c78); transition: transform .15s; }
+.lekh-details[open] > summary::before { transform: rotate(90deg); }
+.lekh-details[open] > summary, .lekh-details:not(.is-collapsed) > .lekh-details-summary { border-bottom: 1px solid var(--line, #dde5e5); }
+.lekh-details > summary:focus-visible { outline: 2px solid var(--accent, #227c78); outline-offset: -3px; }
+.lekh-details-toggle { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--accent, #227c78); cursor: pointer; font: inherit; line-height: 1; transition: transform .15s; }
+.lekh-details:not(.is-collapsed) > .lekh-details-summary > .lekh-details-toggle { transform: rotate(90deg); }
+.lekh-details-toggle:hover { background: var(--hover, #e2ede6); }
+.lekh-details-summary-input { flex: 1; min-width: 0; font: inherit; font-weight: 650; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 6px; }
+.lekh-details-summary-input:hover, .lekh-details-summary-input:focus { border-color: var(--line, #dde5e5); background: var(--paper, #fff); outline: none; }
+.lekh-details-body { padding: .5em 1em; min-height: 1.5em; outline: none; }
+.lekh-details-body > :first-child { margin-top: 0; }
+.lekh-details-body > :last-child { margin-bottom: 0; }
+.lekh-details.is-collapsed > .lekh-details-body { display: none; }
 .publishing-steps { border-left: 2px solid #dde5e5; margin: 1em 0; padding-left: 1em; }
 .publishing-steps > ol > li { padding-left: .5em; margin: .8em 0; }
 .publishing-selector { color: var(--text, #263238); background: var(--soft, #f1f5f5); border: 1px solid var(--line, #dde5e5); border-radius: 6px; margin: 1em 0; padding: 14px 18px; }
@@ -841,6 +857,7 @@ ${Object.entries(publishingCalloutPalette).map(([name, colors]) =>
   .publishing-metadata,.publishing-tablist { display: none !important; }
   .publishing-tab-panel[hidden],.publishing-tab-label { display: block !important; }
   .publishing-zone[hidden] { display: block !important; }
+  .lekh-details.is-collapsed > .lekh-details-body { display: block !important; }
   .publishing-tabs { overflow: visible; }
   .publishing-tab-panel { border-top: 1px solid #dde5e5; }
   .publishing-callout-title,.publishing-tab-label { break-after: avoid; }

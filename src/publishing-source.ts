@@ -1,7 +1,7 @@
 import type { JSONContent, MarkdownToken } from '@tiptap/core';
 import type { Schema } from '@tiptap/pm/model';
 
-const owners = new Set(['lekhAlert', 'lekhZone', 'lekhSteps', 'lekhTabs', 'lekhTab', 'lekhImageDescription', 'lekhDivision']);
+const owners = new Set(['lekhAlert', 'lekhZone', 'lekhSteps', 'lekhTabs', 'lekhTab', 'lekhImageDescription', 'lekhDivision', 'lekhDetails']);
 const tokenChildren = ['tokens', 'items', 'header', 'rows', 'nestedTokens', 'panels'] as const;
 
 export function withoutSource(node: JSONContent): JSONContent {

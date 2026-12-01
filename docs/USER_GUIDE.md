@@ -14,7 +14,7 @@ For a source checkout, double-click **Launch.cmd** in the project root. The deve
 
 Lekh uses a standalone `%APPDATA%\Lekh` profile for preferences, recent files, Chromium storage, and recovery drafts. Application files install to `%LOCALAPPDATA%\lekh`. **An existing Lekh profile is retained during upgrades; saved Markdown files can be opened normally.** It does not import another product's profile, use migration aliases, or uninstall another product. Its independent MSI upgrade code stays stable for future Lekh releases. Choose it explicitly for `.md` file associations if desired.
 
-The [0.9.10 release](https://github.com/dennispadia/lekh/releases/tag/v0.9.10) passed genuine **0.9.9 -> 0.9.10** upgrade tests on a clean Windows runner, including automatic upgrades with Lekh closed, same-version rejection with the editor closed or open, and a single recheck after closing a running editor. Old registration and payload removal were verified before the new payload stage. Cancellation after removal restored the exact old registration and every old payload byte. Upgrade, repair and uninstall preserved seeded profile settings and a recovery sentinel. See the [verified Windows build](https://github.com/dennispadia/lekh/actions/runs/41700413433) and [build and validation details](BUILDING.md#build-outputs).
+The [0.9.11 release](https://github.com/dennispadia/lekh/releases/tag/v0.9.11) passed genuine **0.9.10 -> 0.9.11** upgrade tests on a clean Windows runner, including automatic upgrades with Lekh closed, same-version rejection with the editor closed or open, and a single recheck after closing a running editor. Old registration and payload removal were verified before the new payload stage. Cancellation after removal restored the exact old registration and every old payload byte. Upgrade, repair and uninstall preserved seeded profile settings and a recovery sentinel. See the [verified Windows build](https://github.com/dennispadia/lekh/actions/runs/41773931964) and [build and validation details](BUILDING.md#build-outputs).
 
 No Microsoft Word, Pandoc, account, or internet connection is required to edit or export documents after setup. Images hosted on websites are deliberately not downloaded.
 
@@ -114,7 +114,7 @@ The index covers `.md`, `.markdown`, and `.mdown` files within the approved fold
 
 ### Publishing blocks and reader-friendly documents
 
-The toolbar has one **Insert** section: **Image**, **Table** and **Code** buttons, plus **Alerts**, **Structure**, and **Interactive** menus with icons and labels. **Structure** contains table of contents, Mermaid diagrams, horizontal rules, image descriptions, document metadata and Include. **Interactive** contains tabbed examples and variant selectors, with a reminder that these require HTML export. There is no separate Blocks insertion category.
+The toolbar has one **Insert** section: **Image**, **Table** and **Code** buttons, plus **Alerts**, **Structure**, and **Interactive** menus with icons and labels. **Structure** contains table of contents, Mermaid diagrams, horizontal rules, image descriptions, document metadata, Include and Collapsible section. **Interactive** contains tabbed examples and variant selectors, with a reminder that these require HTML export. There is no separate Blocks insertion category.
 The same commands are available from the native Insert menu and right-click **Insert > Alerts / Structure / Interactive**. At narrow widths, Structure and Interactive stay visible while lower-priority groups move into **More tools**.
 
 A blank Visual document shows **Start writing, or press / for commands**, with a reminder about right-click tools. The hint disappears when you focus the empty paragraph and returns when you leave it empty. Markdown view instead points to **Ctrl+Shift+P** for command search. Hints are UI guidance, not document content, and never appear in saved or exported files.
@@ -136,6 +136,12 @@ Supported containers, including tabs and variant bodies around an alert, are edi
 ![Directly editable alerts in Light](images/alerts-light.png)
 
 ![Directly editable alerts in Dark](images/alerts-dark.png)
+
+#### Collapsible sections
+
+HTML `<details>` blocks with a `<summary>` render as expandable dropdowns in Visual, Split and Preview, like GitHub. Click the arrow to expand or collapse; edit the summary text inline and the body like normal content. Insert one from **Structure → Collapsible section**, the right-click menu, the slash menu or the command palette; selected text becomes the section body. Unedited Markdown is preserved, and body edits retain the original summary markup. Editing a formatted summary replaces its inline HTML with plain text. Interactive HTML keeps the dropdown; Word and PDF show the summary followed by the expanded content.
+
+Put the opening, summary and closing tags on their own lines; the opening and summary may also share a line. The opening tag supports only the optional `open` attribute. Raw HTML and comments inside a section are preserved as source in Visual; use Markdown view to edit them. Reference links and images may be written with inline destinations when needed to preserve their targets.
 
 #### Tabs and variant selectors
 

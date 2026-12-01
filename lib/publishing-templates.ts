@@ -10,6 +10,7 @@ export const publishingTemplates = [
   { id: 'publishing-image', category: 'content', label: 'Image with description…', icon: 'image', color: '', description: 'Insert an image with alternate text and an optional long description.', markdown: '' },
   { id: 'publishing-metadata', category: 'content', label: 'Document metadata', icon: 'metadata', color: '', description: 'Add YAML metadata outside the article body.', markdown: '---\ntitle: Document title\ndescription: A short description of this document.\n---' },
   { id: 'publishing-include', category: 'content', label: 'Include…', icon: 'include', color: '', description: 'Show content from a local Markdown file while preserving the include directive.', markdown: '' },
+  { id: 'publishing-details', category: 'content', label: 'Collapsible section', icon: 'details', color: '', description: 'Hide optional details behind an expandable summary.', markdown: '<details>\n<summary>Summary</summary>\n\nAdd content readers can expand.\n\n</details>' },
 ] as const;
 
 export function variantInsertionTemplate(hasSelector: boolean) {
@@ -25,5 +26,6 @@ export function publishingTemplateMarkdown(id: string, selection = ''): string |
   }
   if (id === 'publishing-tabs') return template.markdown.replace('\n\n', () => `\n\n${selection}\n\n`);
   if (id === 'publishing-selector') return `${template.markdown}\n\n${selection}`;
+  if (id === 'publishing-details') return `<details>\n<summary>Summary</summary>\n\n${selection}\n\n</details>`;
   return template.markdown;
 }

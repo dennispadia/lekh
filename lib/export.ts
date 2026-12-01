@@ -206,6 +206,8 @@ export async function toDocx(markdown: string, loadImage: ImageLoader, loadDiagr
       appendParagraph([new TextRun({
         text: meta.title!, bold: true, color: publishingCalloutPalette[meta.variant!]?.border.slice(1).toUpperCase() ?? ink.accent,
       })], { keepNext: true });
+    } else if (token.type === 'lekh_details_open') {
+      appendParagraph([new TextRun({ text: `▸ ${(token.meta as { summary: string }).summary}`, bold: true })], { keepNext: true });
     } else if (token.type === 'publishing_callout_close') callouts.pop();
     else if (token.type === 'publishing_caption_open') caption = true;
     else if (token.type === 'publishing_caption_close') caption = false;

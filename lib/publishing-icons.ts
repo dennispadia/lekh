@@ -14,6 +14,7 @@ const paths: Record<string, string> = {
   image: '<rect x="2" y="3" width="20" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m2 17 6-6 5 5 3-3 6 6"/>',
   metadata: '<path d="M7 3H3v18h4M17 3h4v18h-4M10 8h4M10 12h4M10 16h4"/>',
   include: '<path d="M3 3h11v5M3 3v15h5M10 8h11v13H10Z"/><path d="m13 12 4 3-4 3"/>',
+  details: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 8 3 2.5L8 13M13 10.5h4M7 17h10"/>',
   checklist: '<path d="m2 6 2 2 4-4M11 6h11M2 14l2 2 4-4M11 14h11M11 21h11"/>',
   nextstepaction: '<path d="M2 12h19m-7-7 7 7-7 7"/>',
   block: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h6"/>',

@@ -214,7 +214,7 @@ function insertItems(): MenuItemConstructorOptions[] {
       { id: 'structure-toc', label: 'Table of contents', click: () => action('insert:toc') },
       { id: 'structure-mermaid', label: 'Mermaid diagram', click: () => action('insert:mermaid') },
       { id: 'structure-rule', label: 'Horizontal rule', click: () => action('format:rule') },
-      ...publishingTemplates.filter(item => ['publishing-metadata', 'publishing-image', 'publishing-include'].includes(item.id)).map(item => ({
+      ...publishingTemplates.filter(item => ['publishing-metadata', 'publishing-image', 'publishing-include', 'publishing-details'].includes(item.id)).map(item => ({
         id: item.id, label: item.label, click: () => action(`insert:${item.id}`),
       })),
     ] },

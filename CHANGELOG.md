@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.12
+
+- Render HTML `<details>`/`<summary>` blocks as collapsible dropdowns in Visual, Split, Preview and HTML export, and add a **Collapsible section** insert in the toolbar, right-click menu, slash menu and command palette. Preserve unedited source and summary markup when editing the body.
+- Validate the genuine published 0.9.11 -> 0.9.12 installer upgrade, rollback, running-app recheck, same-version rejection and repair on a GitHub-hosted Windows runner.
+
 ## 0.9.11
 
 - Apply coordinated Light/Dark colors to interface icons, including toolbar, right-click, slash-menu and inline publishing controls, with readable disabled/filled states and high-contrast support.

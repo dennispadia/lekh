@@ -185,7 +185,7 @@ async function runChecks() {
     { type: 'warning', message: 'This document uses relative image paths.', detail: 'Saving in another folder will not copy the image files. Copy the images to the same relative locations in the new folder, or cancel and use Insert image to embed them first.', buttons: ['Save in new folder', 'Cancel'], defaultId: 1, cancelId: 1 },
     { type: 'warning', message: 'Your document is safe, but the recent-file list could not be updated.', detail: 'The local history could not be written.' },
     { type: 'warning', message: 'The article was saved, but its shared selector file could not be remembered.', detail: 'Choose the shared file again after reopening this article.' },
-    { type: 'info', message: 'Lekh - Markdown editor', detail: 'Version 0.9.11\nA local-first Markdown editor. Built with Electron and Tiptap.\nNo account or cloud connection required.' },
+    { type: 'info', message: 'Lekh - Markdown editor', detail: 'Version 0.9.12\nA local-first Markdown editor. Built with Electron and Tiptap.\nNo account or cloud connection required.' },
     { type: 'error', message: 'Could not complete this action', detail: '<img src=x onerror=alert(1)>\n\nC:\\' + 'Long shared folder name\\'.repeat(30), buttons: ['Close'] },
   ];
   const dialogIds = await ui("[...document.querySelectorAll('dialog:not(#app-message-dialog)')].map(dialog => dialog.id)");
@@ -704,6 +704,74 @@ async function runChecks() {
 
   await action('source');
   const sourceEdit = async text => ui(`(() => { const source = document.querySelector('#source-editor'); source.value = ${JSON.stringify(text)}; source.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  await action('new');
+  const detailsRaw = '<details><summary>Commands</summary>\n\nInitial body\n\n</details>\n';
+  await sourceEdit(detailsRaw);
+  await action('edit-split');
+  await waitFor(async () => ui("Boolean(document.querySelector('#visual-editor .lekh-details-toggle'))"), 'Visual details section');
+  assert.equal(await ui("document.querySelector('#visual-editor .lekh-details-summary-input').value"), 'Commands');
+  assert.equal(await ui("document.querySelector('#visual-editor .lekh-details-toggle').getAttribute('aria-expanded')"), 'true');
+  await ui("document.querySelector('#visual-editor .lekh-details-toggle').click()");
+  assert.equal(await ui("document.querySelector('#visual-editor .lekh-details-toggle').getAttribute('aria-expanded')"), 'false');
+  assert.equal(await ui("getComputedStyle(document.querySelector('#visual-editor .lekh-details-body')).display"), 'none');
+  assert.equal(await ui("document.querySelector('#source-editor').value"), detailsRaw, 'Collapsing does not modify Markdown');
+  await ui("document.querySelector('#visual-editor .lekh-details-toggle').click()");
+  await clickControl('#visual-editor .lekh-details-summary-input');
+  await ui("document.querySelector('#visual-editor .lekh-details-summary-input').select()");
+  await browser.call('Input.dispatchKeyEvent', {type:'keyDown',key:'R',code:'KeyR',windowsVirtualKeyCode:82,text:'R'}, sessionId);
+  await browser.call('Input.dispatchKeyEvent', {type:'keyUp',key:'R',code:'KeyR',windowsVirtualKeyCode:82}, sessionId);
+  await waitFor(async () => ui("document.querySelector('#source-editor').value.includes('<summary>R</summary>')"), 'summary keystroke synchronizes before leaving the field');
+  await browser.call('Input.insertText', {text:'enamed commands'}, sessionId);
+  await waitFor(async () => ui("document.querySelector('#source-editor').value.includes('<summary>Renamed commands</summary>')"), 'summary edit synchronizes before leaving the field');
+  assert.equal(await ui("document.activeElement === document.querySelector('#visual-editor .lekh-details-summary-input')"), true);
+  const detailsFile = path.join(temporary, 'details.md');
+  await main.evaluate(`smokeSavePath=${JSON.stringify(detailsFile)}`);
+  await nativeShortcut('S', ['control'], false);
+  await waitFor(async () => ui("document.querySelector('#notification').textContent === 'details.md saved'"), 'Save while summary field is focused');
+  assert.match(await readFile(detailsFile, 'utf8'), /<summary>Renamed commands<\/summary>/);
+  await main.evaluate('smokeSavePath=null');
+  await ui("(() => {const paragraph=document.querySelector('#visual-editor .lekh-details-body p');paragraph.closest('.tiptap').focus();const range=document.createRange();range.selectNodeContents(paragraph);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);})()");
+  await browser.call('Input.insertText', {text:' updated'}, sessionId);
+  await waitFor(async () => ui("document.querySelector('#source-editor').value.includes('Initial body updated')"), 'details body edit synchronizes to Markdown');
+  const editedDetails = await ui("document.querySelector('#source-editor').value");
+  await action('preview');
+  await waitFor(async () => ui("Boolean(document.querySelector('.live-preview:not([hidden]) details.lekh-details'))"), 'Preview details section');
+  assert.equal(await ui("document.querySelector('.live-preview:not([hidden]) details.lekh-details').open"), false);
+  await ui("document.querySelector('.live-preview:not([hidden]) details.lekh-details > summary').click()");
+  await waitFor(async () => ui("document.querySelector('.live-preview:not([hidden]) details.lekh-details').open"), 'Preview details expands');
+  assert.equal(await ui("document.querySelector('#source-editor').value"), editedDetails, 'Preview expansion does not modify Markdown');
+  await action('preview');
+  await action('source');
+  const preservedDetails = '<details>\n<summary>Producer</summary>\n\nContext <!-- inline note -->.\n\n' +
+    '<!-- block note -->\n\n[ref]: https://example.com/doc\n\n</details>\n\n' +
+    '<details>\n<summary>Consumer</summary>\n\n[Documentation][ref]\n\n</details>\n';
+  await sourceEdit(preservedDetails);
+  await action('edit-split');
+  await waitFor(async () => ui("document.querySelectorAll('#visual-editor .lekh-details-summary-input').length === 2"), 'details preservation fixture');
+  assert.equal(await ui("document.querySelector('#visual-editor [data-lekh-details-source]').textContent"), '<!-- inline note -->');
+  await ui("(() => {const paragraph=document.querySelector('#visual-editor .lekh-details-body p');paragraph.closest('.tiptap').focus();const range=document.createRange();range.selectNodeContents(paragraph);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);})()");
+  await browser.call('Input.insertText', {text:' updated'}, sessionId);
+  await waitFor(async () => ui("document.querySelector('#source-editor').value.includes('Context <!-- inline note -->. updated')"), 'details body preserves inline HTML');
+  const preservedMarkdown = await ui("document.querySelector('#source-editor').value");
+  assert.match(preservedMarkdown, /<!-- block note -->/);
+  assert.match(preservedMarkdown, /\[ref\]: https:\/\/example\.com\/doc/);
+  await action('preview');
+  await waitFor(async () => ui("Boolean(document.querySelector('.live-preview:not([hidden]) details.lekh-details a'))"), 'details reference remains resolved');
+  assert.equal(await ui("document.querySelector('.live-preview:not([hidden]) details.lekh-details a').getAttribute('href')"), 'https://example.com/doc');
+  assert.doesNotMatch(await ui("document.querySelector('.live-preview:not([hidden])').textContent"), /inline note|block note/);
+  await action('preview');
+  await action('source');
+  await sourceEdit('<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\nNested content.\n\n</details>\n\n</details>\n');
+  await action('edit-split');
+  await waitFor(async () => ui("document.querySelectorAll('#visual-editor .lekh-details-toggle').length === 2"), 'nested details');
+  await ui("document.querySelectorAll('#visual-editor .lekh-details-toggle')[1].click()");
+  await waitFor(async () => ui("getComputedStyle(document.querySelectorAll('#visual-editor .lekh-details-toggle')[1]).transform === 'none'"), 'collapsed nested details arrow');
+  assert.deepEqual(await ui("Array.from(document.querySelectorAll('#visual-editor .lekh-details-toggle'), button => button.getAttribute('aria-expanded'))"), ['true', 'false']);
+  await main.evaluate('smokeChoice=1');
+  await menuAction('close-tab');
+  await action('source');
+  console.log('PASS: collapsible sections toggle without edits, synchronize Visual changes, preserve source and references, and expand in Preview');
+
   const beforeDualTab = await activeTab();
   await action('new');
   await sourceEdit('one');
@@ -779,13 +847,16 @@ async function runChecks() {
   await waitFor(async () => Math.abs(await ui("document.querySelector('.visual-surface').scrollTop") - dualVisualBefore) > 30, 'Source scrolling synchronizes Visual by default');
   await main.evaluate("smokeElectron.BrowserWindow.getAllWindows()[0].setSize(1280,900)");
   await delay(150);
+  await waitFor(async () => ui("innerWidth > 1000 && document.querySelector('.toolbar').scrollWidth <= document.querySelector('.toolbar').clientWidth"), 'wide toolbar reflows');
   assert.ok(await ui("document.querySelector('.toolbar').scrollWidth <= document.querySelector('.toolbar').clientWidth"), 'Every editing command fits on one row at 1280px');
   assert.equal(await ui("document.querySelector('.toolbar [data-action=edit-split]').textContent"), 'Split', 'Split edits both views of the active file');
   assert.ok(await ui("Boolean(document.querySelector('#format-menu [data-action=split]'))"), 'Pairing files remains available separately');
   await main.evaluate("smokeElectron.BrowserWindow.getAllWindows()[0].setSize(850,600)");
   await delay(200);
   assert.equal(await ui("getComputedStyle(document.querySelector('.toolbar')).flexWrap"), 'nowrap', 'Editable dual-view toolbar stays on one row at minimum width');
-  assert.ok(await ui("document.querySelector('.toolbar').scrollWidth <= document.querySelector('.toolbar').clientWidth"), 'Toolbar fits without horizontal scrolling');
+  await waitFor(async () => ui("innerWidth < 1000 && document.querySelector('#toolbar-overflow').children.length > 0 && document.querySelector('.toolbar').scrollWidth <= document.querySelector('.toolbar').clientWidth"), 'narrow toolbar reflows');
+  const narrowToolbar = await ui("(() => {const toolbar=document.querySelector('.toolbar');return {clientWidth:toolbar.clientWidth,scrollWidth:toolbar.scrollWidth,innerWidth,groups:[...toolbar.children].map(element => ({name:element.dataset.group || element.id || element.className,width:element.getBoundingClientRect().width}))}})()");
+  assert.ok(narrowToolbar.scrollWidth <= narrowToolbar.clientWidth, `Toolbar fits without horizontal scrolling: ${JSON.stringify(narrowToolbar)}`);
   assert.ok(await ui("document.querySelector('#toolbar-overflow').children.length > 0"), 'Narrow toolbar moves commands into More');
   await action('format-menu');
   assert.ok(await ui("document.querySelector('#toolbar-overflow [data-action=redo]').getClientRects().length > 0"), 'The last command is visible in More');
@@ -1653,6 +1724,29 @@ try {
   console.log('PASS: actual right-click menus format text, change headings, copy Markdown, insert paragraphs/tables, and edit table rows');
   await main.evaluate('smokeChoice = 1');
   await menuAction('close-tab');
+
+  for (const entry of ['toolbar', 'context menu']) {
+    await action('new');
+    await action('visual');
+    await ui("document.querySelector('.tiptap').focus()");
+    await browser.call('Input.insertText', { text: 'Selected details body' }, sessionId);
+    await selectParagraph();
+    if (entry === 'toolbar') {
+      await clickControl('[data-action="structure-menu"]');
+      await clickControl('#structure-menu [data-action="insert:publishing-details"]');
+    } else {
+      await showContext();
+      await contextAction(['Insert', 'Structure', 'Collapsible section']);
+    }
+    await waitFor(async () => ui("Boolean(document.querySelector('#visual-editor .lekh-details-summary-input'))"), `${entry} inserts a collapsible section`);
+    assert.equal(await ui("document.querySelector('#visual-editor .lekh-details-summary-input').value"), 'Summary');
+    assert.equal(await ui("document.querySelector('#visual-editor .lekh-details-body').textContent"), 'Selected details body');
+    await action('source');
+    assert.match(await ui("document.querySelector('#source-editor').value"), /<details>\n<summary>Summary<\/summary>\n\nSelected details body\n\n<\/details>/);
+    await main.evaluate('smokeChoice = 1');
+    await menuAction('close-tab');
+  }
+  console.log('PASS: toolbar and right-click insertion wrap selected text in a collapsible section');
 
   await action('new');
   await action('source');
@@ -2595,6 +2689,7 @@ try {
   if (await ui("document.body.classList.contains('sidebar-hidden')")) await action('sidebar');
   await main.evaluate("smokeElectron.BrowserWindow.getAllWindows()[0].setSize(850,600)");
   await delay(250);
+  await waitFor(async () => ui("innerWidth < 1000 && document.querySelector('#toolbar-overflow').children.length > 0 && document.querySelector('.toolbar').scrollWidth <= document.querySelector('.toolbar').clientWidth"), 'narrow toolbar reflows before overflow checks');
   assert.equal(await ui("getComputedStyle(document.querySelector('.toolbar-more')).display"), 'block');
   assert.equal(await ui("getComputedStyle(document.querySelector('.toolbar')).flexWrap"), 'nowrap');
   assert.equal(await ui("getComputedStyle(document.querySelector('.toolbar')).overflowX"), 'hidden', 'Narrow windows use an overflow menu, not a scrollbar');
@@ -2666,6 +2761,7 @@ try {
   await selectTab(beforeCompactTabs);
   await main.evaluate("smokeElectron.BrowserWindow.getAllWindows()[0].setSize(1800,900)");
   await delay(150);
+  await waitFor(async () => ui("innerWidth > 1500 && document.querySelector('#toolbar-overflow').children.length === 0"), 'wide toolbar restores its controls');
   assert.equal(await ui("document.querySelector('#toolbar-overflow').children.length"), 0, 'Widening restores all original controls');
   assert.ok(await ui("document.querySelector('.toolbar [data-command=quote]') !== null"), 'Restored toolbar command is not duplicated');
   assert.equal(await ui("document.querySelectorAll('[data-command=quote]').length"), 1);
@@ -4190,7 +4286,7 @@ try {
     assert.equal(await ui(`document.querySelector('#${menu}-menu').hidden`), true);
   }
   assert.deepEqual(await ui("[...document.querySelectorAll('#structure-menu button')].map(button => button.dataset.action || `command:${button.dataset.command}`)"),
-    ['insert:toc', 'insert:mermaid', 'command:rule', 'insert:publishing-metadata', 'insert:publishing-image', 'insert:publishing-include']);
+    ['insert:toc', 'insert:mermaid', 'command:rule', 'insert:publishing-metadata', 'insert:publishing-image', 'insert:publishing-include', 'insert:publishing-details']);
   assert.deepEqual(await ui("[...document.querySelectorAll('#interactive-menu button')].map(button => button.dataset.action)"),
     ['insert:publishing-tabs', 'insert:publishing-selector']);
   assert.equal(await ui("document.querySelector('#structure-menu [data-action=\"insert:publishing-tabs\"]')"), null);
@@ -4480,6 +4576,7 @@ try {
   // Grouped toolbar overflow keeps whole groups, with captions, at the minimum window size.
   await main.evaluate("smokeElectron.BrowserWindow.getAllWindows()[0].setSize(850,600)");
   await delay(300);
+  await waitFor(async () => ui("innerWidth < 1000 && document.querySelector('#toolbar-overflow .toolbar-group') && document.querySelector('.toolbar').scrollWidth <= document.querySelector('.toolbar').clientWidth + 1"), 'grouped toolbar reflows');
   const grouped = await ui(`(() => {
     const toolbar=document.querySelector('.toolbar');
     const groups=[...toolbar.querySelectorAll('.toolbar-group')];
