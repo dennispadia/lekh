@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Render Mermaid labels that use `<br>`/`<br/>` line breaks, as GitHub does, instead of rejecting the whole diagram. Other HTML remains blocked, and the error now quotes the blocked text.
+
 ## 0.9.12
 
 - Render HTML `<details>`/`<summary>` blocks as collapsible dropdowns in Visual, Split, Preview and HTML export, and add a **Collapsible section** insert in the toolbar, right-click menu, slash menu and command palette. Preserve unedited source and summary markup when editing the body.

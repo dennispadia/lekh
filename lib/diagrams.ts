@@ -14,15 +14,18 @@ export function prepareMermaid(source: string): string {
   if (clean.split('\n').length > diagramLimits.lines || clean.split(/[;\n]/).length > diagramLimits.statements) {
     throw new Error('Mermaid diagram exceeds the statement limit.');
   }
-  const content = clean.replace(/%%[^\n]*/g, '');
+  // Line breaks are the only markup allowed in labels; Mermaid renders them as SVG text lines.
+  const lineBreak = /<\s*br\s*\/?\s*>/gi;
+  const content = clean.replace(/%%[^\n]*/g, '').replace(lineBreak, ' ');
   if (!/^(?:graph|flowchart|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|pie|journey|timeline)\b/.test(content.trim())) {
     throw new Error('Unsupported Mermaid diagram type. Use flowchart, sequence, class, state, ER, pie, journey, or timeline.');
   }
-  if (/<\s*[a-z/!]|&(?:#|[a-z]+\s*;)|(?:^|[;\n])\s*(?:click|href|callback|call|links?)\b|(?:https?|file|data|javascript|vbscript):|:\/\/|\\|@import|url\s*\(|@\s*\{/im.test(content)) {
-    throw new Error('Mermaid links, HTML, external resources, callbacks, and custom shapes are disabled.');
+  const blocked = content.match(/<\s*[a-z/!][^>\n]{0,40}>?|&(?:#|[a-z]+\s*;)|(?:^|[;\n])\s*(?:click|href|callback|call|links?)\b|(?:https?|file|data|javascript|vbscript):|:\/\/|\\|@import|url\s*\(|@\s*\{/im);
+  if (blocked) {
+    throw new Error(`Mermaid links, HTML, external resources, callbacks, and custom shapes are disabled (found "${blocked[0].trim().slice(0, 40)}"). Only <br/> line breaks are allowed in labels.`);
   }
   if ((content.match(/(?:--|==|~~|->|=>)/g)?.length ?? 0) > 200) throw new Error('Mermaid diagram exceeds the 200-edge limit.');
-  return clean;
+  return clean.replace(lineBreak, '<br/>');
 }
 
 export interface MermaidAsset { source: string; png: string }

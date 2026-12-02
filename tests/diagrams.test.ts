@@ -23,6 +23,24 @@ test('Mermaid validation preserves diagrams but ignores init and frontmatter ove
   assert.equal(prepareMermaid(`---\nconfig:\n  securityLevel: loose\n---\n${source}`), source.trim());
 });
 
+test('Mermaid allows only line-break tags in labels, as GitHub renders them', () => {
+  const flow = [
+    'flowchart LR',
+    '  subgraph Client["Client app"]',
+    '    UI["Editor<br>Visual view"]',
+    '  end',
+    '  UI -->|save<BR />file| Disk[("Local<br/>disk")]',
+    '  UI -. preview .-> Panel["Preview"]',
+    '  Panel <-->|sync| UI',
+  ].join('\n');
+  const prepared = prepareMermaid(flow);
+  assert.equal(prepared.match(/<br\/>/g)?.length, 3);
+  assert.doesNotMatch(prepared, /<br>|<BR \/>/);
+  for (const label of ['A["<br onclick=x>"]', 'A["<b>bold</b>"]', 'A["<br><script>"]']) {
+    assert.throws(() => prepareMermaid(`flowchart TD\n  ${label}`), /disabled \(found "</, label);
+  }
+});
+
 test('Mermaid prohibits executable, linked, HTML and resource-bearing syntax', () => {
   for (const suffix of [
     'click A "https://example.com"', 'click A callback', 'A["<img src=x>"]',

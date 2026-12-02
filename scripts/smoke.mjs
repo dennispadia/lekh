@@ -1265,9 +1265,11 @@ try {
   await action('source');
   await main.evaluate("smokeElectron.BrowserWindow.getAllWindows()[0].setSize(1320,900)");
   console.log('PASS: real toolbar and overflow-menu Mermaid insertion at a middle Visual caret, rendered position, preserved trailing content/mode, Source caret insertion, and single-step undo');
-  await sourceEdit('# Diagrams\n\n```mermaid\nflowchart LR\n  A[Start] --> B[Done]\n```\n');
+  await sourceEdit('# Diagrams\n\n```mermaid\nflowchart LR\n  subgraph Box["Group"]\n    A["Start<br/>here"] -->|go<br>now| B[Done]\n  end\n  B -. back .-> A\n  A <-->|sync| B\n```\n');
   await action('preview');
   await waitFor(async () => ui("document.querySelector('.live-preview .mermaid-preview img')?.complete && document.querySelector('.live-preview .mermaid-preview img')?.naturalWidth > 0"), 'offline Mermaid live preview');
+  const lineBreakSvg = await ui("decodeURIComponent(document.querySelector('.live-preview .mermaid-preview img').src.split(',').slice(1).join(','))");
+  assert.ok(/>\s*Start\s*</.test(lineBreakSvg) && /here/.test(lineBreakSvg) && !/Start\s*here|&lt;br/i.test(lineBreakSvg), 'Mermaid <br/> labels render as separate SVG text lines');
   await action('visual');
   await waitFor(async () => ui("document.querySelector('#visual-editor .mermaid-preview img')?.naturalWidth > 0"), 'offline Mermaid Visual rendering');
   for (const format of ['pdf', 'docx']) {
