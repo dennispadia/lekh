@@ -29,11 +29,39 @@ export const LanguageCodeBlock = CodeBlockLowlight.extend<LanguageCodeOptions>({
       reportError: (message: string) => { throw new Error(message); },
     };
   },
+  addKeyboardShortcuts() {
+    const inherited = this.parent?.() ?? {};
+    const enterDiagram = (direction: -1 | 1, horizontal = false) => {
+      const { state, view } = this.editor;
+      const { $from, empty } = state.selection;
+      if (!empty || !$from.parent.isTextblock) return false;
+      const atEdge = horizontal
+        ? $from.parentOffset === (direction === 1 ? $from.parent.content.size : 0)
+        : view.endOfTextblock(direction === 1 ? 'down' : 'up');
+      if (!atEdge) return false;
+      const boundary = direction === 1 ? $from.after() : $from.before();
+      const resolved = state.doc.resolve(boundary);
+      const next = direction === 1 ? resolved.nodeAfter : resolved.nodeBefore;
+      if (!next || next.type !== this.type || !isMermaidLanguage(next.attrs.language)) return false;
+      const position = direction === 1 ? boundary : boundary - next.nodeSize;
+      const element = view.nodeDOM(position);
+      if (!(element instanceof HTMLElement) || !element.querySelector('pre')?.hidden) return false;
+      return this.editor.commands.setTextSelection(direction === 1 ? position + 1 : position + next.nodeSize - 1);
+    };
+    return {
+      ...inherited,
+      ArrowDown: props => enterDiagram(1) || inherited.ArrowDown?.(props) || false,
+      ArrowUp: props => enterDiagram(-1) || inherited.ArrowUp?.(props) || false,
+      ArrowRight: props => enterDiagram(1, true) || inherited.ArrowRight?.(props) || false,
+      ArrowLeft: props => enterDiagram(-1, true) || inherited.ArrowLeft?.(props) || false,
+    };
+  },
   addNodeView() {
     return ({ node, editor, getPos }) => {
       let current = node;
       let renderTimer: ReturnType<typeof setTimeout> | undefined;
       let destroyed = false;
+      let sourceOpen = false;
       const dom = document.createElement('div');
       dom.className = 'code-block';
       const pre = document.createElement('pre');
@@ -43,6 +71,10 @@ export const LanguageCodeBlock = CodeBlockLowlight.extend<LanguageCodeOptions>({
       const controls = document.createElement('div');
       controls.className = 'code-block-controls';
       controls.contentEditable = 'false';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'mermaid-edit';
+      edit.hidden = true;
       const copy = document.createElement('button');
       copy.type = 'button';
       copy.className = 'copy-code';
@@ -69,8 +101,51 @@ export const LanguageCodeBlock = CodeBlockLowlight.extend<LanguageCodeOptions>({
       results.setAttribute('role', 'listbox');
       results.setAttribute('aria-label', 'Code languages');
       picker.append(search, results);
-      controls.append(copy, language, picker);
+      controls.append(edit, copy, language, picker);
       dom.append(pre, controls);
+
+      const updateSourceVisibility = () => {
+        pre.hidden = !sourceOpen;
+        dom.classList.toggle('editing-diagram', sourceOpen);
+        edit.textContent = sourceOpen ? 'Hide source' : 'Edit source';
+        edit.setAttribute('aria-label', sourceOpen ? 'Hide diagram source' : 'Edit diagram source');
+        edit.setAttribute('aria-expanded', String(sourceOpen));
+      };
+      const previewOptions = {
+        showSource: () => sourceOpen,
+        onRender: (success: boolean) => {
+          if (!success) sourceOpen = true;
+          updateSourceVisibility();
+        },
+      };
+      edit.addEventListener('click', () => {
+        const position = getPos();
+        if (typeof position !== 'number' || editor.isDestroyed) {
+          this.options.reportError('This diagram is no longer available.');
+          return;
+        }
+        if (sourceOpen) {
+          const selection = editor.state.selection;
+          if (selection.from > position && selection.to < position + current.nodeSize) editor.commands.setNodeSelection(position);
+          sourceOpen = false;
+          updateSourceVisibility();
+          edit.focus();
+        } else {
+          sourceOpen = true;
+          updateSourceVisibility();
+          editor.commands.focus(position + 1);
+        }
+      });
+      const onSelectionUpdate = () => {
+        if (sourceOpen || !editor.isFocused || !isMermaidLanguage(current.attrs.language)) return;
+        const position = getPos();
+        const selection = editor.state.selection;
+        if (typeof position === 'number' && selection.from > position && selection.to < position + current.nodeSize) {
+          sourceOpen = true;
+          updateSourceVisibility();
+        }
+      };
+      editor.on('selectionUpdate', onSelectionUpdate);
 
       const updateLabel = () => {
         const raw = typeof current.attrs.language === 'string' ? current.attrs.language : '';
@@ -81,14 +156,20 @@ export const LanguageCodeBlock = CodeBlockLowlight.extend<LanguageCodeOptions>({
         const className = raw ? `language-${raw}` : '';
         if (code.className !== className) code.className = className;
         if (renderTimer) clearTimeout(renderTimer);
-        if (isMermaidLanguage(raw)) {
+        const mermaid = isMermaidLanguage(raw);
+        dom.classList.toggle('mermaid-block', mermaid);
+        edit.hidden = !mermaid;
+        if (mermaid) {
+          updateSourceVisibility();
           renderTimer = setTimeout(() => {
-            if (!destroyed) void renderMermaidBlocks(dom, true);
+            if (!destroyed) void renderMermaidBlocks(dom, previewOptions);
           }, 200);
         } else {
-          void renderMermaidBlocks(dom, true);
+          void renderMermaidBlocks(dom);
           dom.querySelector('.mermaid-preview')?.remove();
           pre.hidden = false;
+          dom.classList.remove('editing-diagram');
+          sourceOpen = false;
         }
       };
       const closePicker = () => {
@@ -185,6 +266,7 @@ export const LanguageCodeBlock = CodeBlockLowlight.extend<LanguageCodeOptions>({
         dom, contentDOM: code,
         update(updated) {
           if (updated.type !== current.type) return false;
+          if (!isMermaidLanguage(current.attrs.language) && isMermaidLanguage(updated.attrs.language)) sourceOpen = true;
           current = updated;
           updateLabel();
           return true;
@@ -196,6 +278,7 @@ export const LanguageCodeBlock = CodeBlockLowlight.extend<LanguageCodeOptions>({
         destroy() {
           destroyed = true;
           if (renderTimer) clearTimeout(renderTimer);
+          editor.off('selectionUpdate', onSelectionUpdate);
           dom.querySelector('.mermaid-preview')?.remove();
           closePicker();
           document.removeEventListener('scroll', onScroll, true);

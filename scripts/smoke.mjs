@@ -1265,13 +1265,75 @@ try {
   await action('source');
   await main.evaluate("smokeElectron.BrowserWindow.getAllWindows()[0].setSize(1320,900)");
   console.log('PASS: real toolbar and overflow-menu Mermaid insertion at a middle Visual caret, rendered position, preserved trailing content/mode, Source caret insertion, and single-step undo');
-  await sourceEdit('# Diagrams\n\n```mermaid\nflowchart LR\n  subgraph Box["Group"]\n    A["Start<br/>here"] -->|go<br>now| B[Done]\n  end\n  B -. back .-> A\n  A <-->|sync| B\n```\n');
+  const diagramFixture = '# Diagrams\n\n```mermaid\nflowchart LR\n  subgraph Box["Group"]\n    A["Start<br/>here"] -->|go<br>now| B[("Done")]\n  end\n  B -. back .-> A\n  A <-->|sync| B\n```\n\nAfter the diagram.\n';
+  const diagramInitialTheme = await ui("document.documentElement.dataset.theme");
+  await themeAction('light');
+  await sourceEdit(diagramFixture);
   await action('preview');
   await waitFor(async () => ui("document.querySelector('.live-preview .mermaid-preview img')?.complete && document.querySelector('.live-preview .mermaid-preview img')?.naturalWidth > 0"), 'offline Mermaid live preview');
   const lineBreakSvg = await ui("decodeURIComponent(document.querySelector('.live-preview .mermaid-preview img').src.split(',').slice(1).join(','))");
   assert.ok(/>\s*Start\s*</.test(lineBreakSvg) && /here/.test(lineBreakSvg) && !/Start\s*here|&lt;br/i.test(lineBreakSvg), 'Mermaid <br/> labels render as separate SVG text lines');
+  assert.match(lineBreakSvg, /#25362f/i, 'Light diagrams use the light text palette');
+  await themeAction('dark');
+  await waitFor(async () => ui("document.querySelector('.live-preview .mermaid-preview')?.dataset.mermaidTheme === 'dark'"), 'existing live diagram changes to dark theme');
+  assert.match(await ui("decodeURIComponent(document.querySelector('.live-preview .mermaid-preview img').src.split(',').slice(1).join(','))"), /#e6e9e5/i);
+  await themeAction('light');
+  await themeAction('dark');
+  await themeAction('light');
+  await waitFor(async () => ui("document.querySelector('.live-preview .mermaid-preview')?.dataset.mermaidTheme === 'light'"), 'rapid theme changes retain the latest diagram palette');
   await action('visual');
   await waitFor(async () => ui("document.querySelector('#visual-editor .mermaid-preview img')?.naturalWidth > 0"), 'offline Mermaid Visual rendering');
+  assert.equal(await ui("document.querySelector('#visual-editor .mermaid-block pre').hidden"), true, 'Visual diagrams initially hide their source');
+  assert.equal(await ui("document.querySelector('#visual-editor .mermaid-edit').getAttribute('aria-expanded')"), 'false');
+  await ui("document.querySelector('#visual-editor .mermaid-edit').click()");
+  assert.equal(await ui("document.querySelector('#visual-editor .mermaid-block pre').hidden"), false);
+  assert.equal(await ui("document.querySelector('#visual-editor .mermaid-edit').getAttribute('aria-expanded')"), 'true');
+  assert.notEqual(await ui("getComputedStyle(document.querySelector('#visual-editor .mermaid-block .copy-code')).display"), 'none');
+  assert.notEqual(await ui("getComputedStyle(document.querySelector('#visual-editor .mermaid-block .code-language')).display"), 'none');
+  await ui(`(() => {
+    const root = document.querySelector('#visual-editor .tiptap');
+    const text = root.querySelector('.mermaid-block pre code').firstChild;
+    const index = text.textContent.indexOf('Start');
+    if (index < 0) throw new Error('Diagram source text was not found');
+    root.editor.commands.setTextSelection(root.editor.view.posAtDOM(text, index));
+  })()`);
+  await browser.call('Input.insertText', {text:'New '}, sessionId);
+  await waitFor(async () => ui("document.querySelector('#visual-editor .mermaid-block pre code').textContent.includes('New Start<br/>here')"), 'Visual diagram source edit');
+  await waitFor(async () => ui(`(() => {
+    const image = document.querySelector('#visual-editor .mermaid-preview img');
+    if (!image) return false;
+    const svg = new DOMParser().parseFromString(decodeURIComponent(image.src.split(',').slice(1).join(',')), 'image/svg+xml');
+    return [...svg.querySelectorAll('text')].some(text => text.textContent.includes('New Start'));
+  })()`), 'edited diagram is re-rendered');
+  await themeAction('dark');
+  await waitFor(async () => ui("document.querySelector('#visual-editor .mermaid-preview')?.dataset.mermaidTheme === 'dark'"), 'Visual diagram changes to dark theme');
+  assert.equal(await ui("document.querySelector('#visual-editor .mermaid-block pre').hidden"), false, 'Theme changes preserve an open source editor');
+  await ui("document.querySelector('#visual-editor .mermaid-edit').click()");
+  assert.equal(await ui("document.querySelector('#visual-editor .mermaid-block pre').hidden"), true);
+  for (const [key, selector, atStart, code] of [
+    ['ArrowDown', 'h1', false, 40], ['ArrowUp', ':scope > p', true, 38],
+    ['ArrowRight', 'h1', false, 39], ['ArrowLeft', ':scope > p', true, 37],
+  ]) {
+    await ui(`(() => {
+      const root = document.querySelector('#visual-editor .tiptap');
+      root.focus();
+      const range = document.createRange();
+      range.selectNodeContents(root.querySelector(${JSON.stringify(selector)}));
+      range.collapse(${atStart});
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+    })()`);
+    await delay(80);
+    await browser.call('Input.dispatchKeyEvent', {type:'keyDown',key,code:key,windowsVirtualKeyCode:code}, sessionId);
+    await browser.call('Input.dispatchKeyEvent', {type:'keyUp',key,code:key,windowsVirtualKeyCode:code}, sessionId);
+    await waitFor(async () => ui("!document.querySelector('#visual-editor .mermaid-block pre').hidden"), `${key} reveals diagram source`, 5000);
+    assert.equal(await ui("document.querySelector('#visual-editor .tiptap').editor.state.selection.$from.parent.type.name"), 'codeBlock');
+    await ui("document.querySelector('#visual-editor .mermaid-edit').click()");
+  }
+  await action('source');
+  assert.match(await ui("document.querySelector('#source-editor').value"), /New Start<br\/>here/, 'Visual source edits survive Markdown serialization');
+  await action('visual');
+  await waitFor(async () => ui("document.querySelector('#visual-editor .mermaid-preview')?.dataset.mermaidTheme === 'dark'"), 'edited Visual diagram after source round-trip');
   for (const format of ['pdf', 'docx']) {
     const output = path.join(temporary, `mermaid-export.${format}`);
     await main.evaluate(`smokeSavePath = ${JSON.stringify(output)}`);
@@ -1279,16 +1341,120 @@ try {
     const bytes = await readFile(output);
     assert.ok(bytes.length > 1000, 'Mermaid native export produces a document');
     if (format === 'pdf') assert.match(bytes.toString('latin1'), /\/Subtype\s*\/Image\b/);
-    else assert.equal(bytes.subarray(0,2).toString(), 'PK');
+    else {
+      const { unzipEntries } = await import('../build/tests/zip.js');
+      const image = [...unzipEntries(bytes)].find(([name]) => name.startsWith('word/media/') && name.endsWith('.png'))?.[1];
+      assert.ok(image, 'Word export embeds the rendered diagram');
+      const colors = await ui(`(async () => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,${image.toString('base64')}';
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let light = 0, darkFill = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i] >= 225 && pixels[i+1] >= 225 && pixels[i+2] >= 225) light++;
+          if (pixels[i] === 23 && pixels[i+1] === 31 && pixels[i+2] === 33) darkFill++;
+        }
+        return {light, darkFill, total: pixels.length / 4};
+      })()`);
+      assert.ok(colors.light > colors.total / 2 && colors.darkFill === 0, `Word exports use a light diagram even in dark mode: ${JSON.stringify(colors)}`);
+    }
+  }
+  const diagramFamilies = [
+    'flowchart LR\n  A --> B',
+    'sequenceDiagram\n  Alice->>Bob: Hello',
+    'classDiagram\n  Animal <|-- Duck',
+    'stateDiagram-v2\n  [*] --> Active\n  Active --> [*]',
+    'erDiagram\n  CUSTOMER ||--o{ ORDER : places',
+    'pie\n  "Dogs": 42\n  "Cats": 58',
+    'journey\n  title My working day\n  section Go to work\n    Make tea: 5: Me',
+    'timeline\n  title My timeline\n  2024 : Started',
+  ];
+  await action('source');
+  await sourceEdit(diagramFamilies.map((source, index) => `### Diagram ${index + 1}\n\n\`\`\`mermaid\n${source}\n\`\`\`\n`).join('\n'));
+  await action('visual');
+  for (const theme of ['light', 'dark']) {
+    await themeAction(theme);
+    await waitFor(async () => ui(`(() => {
+      const blocks = [...document.querySelectorAll('#visual-editor .mermaid-block')];
+      return blocks.length === ${diagramFamilies.length} && blocks.every(block =>
+        block.querySelector('.mermaid-preview')?.dataset.mermaidTheme === '${theme}' || block.querySelector('.mermaid-error'));
+    })()`), `${theme} Mermaid diagram families`);
+    const errors = await ui("[...document.querySelectorAll('#visual-editor .mermaid-error')].map(error => error.textContent)");
+    assert.deepEqual(errors, [], `Every supported diagram family renders in ${theme}`);
+  }
+  if (process.env.LEKH_SCREENSHOT) {
+    const previewFixture = '# Service architecture\n\nA simple overview of how requests move through the system.\n\n```mermaid\nflowchart LR\n  subgraph Clients["Client applications"]\n    App["Web app<br/>and API"] -->|requests| Gateway["Gateway"]\n  end\n  subgraph Services["Core services"]\n    Gateway --> Service["Application service"]\n    Service --> Store[("Data store")]\n    Service -. events .-> Queue["Event queue"]\n  end\n  Queue --> Worker["Background worker"]\n```\n\nThe diagram follows the editor theme.\n';
+    await action('source');
+    await sourceEdit(previewFixture);
+    await action('visual');
+    for (const theme of ['light', 'dark']) {
+      await themeAction(theme);
+      await waitFor(async () => ui(`document.querySelector('#visual-editor .mermaid-preview')?.dataset.mermaidTheme === '${theme}'`), `${theme} editor screenshot diagram`);
+      await ui("document.querySelector('#visual-editor').scrollTop = 0; document.querySelector('#visual-editor').closest('.pane-content')?.scrollTo(0, 0)");
+      await captureUI(`mermaid-editor-${theme}`);
+    }
   }
   await action('source');
   await sourceEdit('# Invalid diagram\n\n```mermaid\nflowchart LR\n A[broken\n```\n');
   await action('preview');
   await waitFor(async () => ui("document.querySelector('.live-preview .mermaid-error')?.textContent.includes('could not be rendered')"), 'invalid Mermaid has explicit error');
+  await action('visual');
+  await waitFor(async () => ui("Boolean(document.querySelector('#visual-editor .mermaid-error'))"), 'invalid Visual diagram has explicit error');
+  assert.equal(await ui("document.querySelector('#visual-editor .mermaid-block pre').hidden"), false, 'An invalid diagram leaves its source editable');
+  for (const theme of ['light', 'dark']) {
+    await themeAction(theme);
+    const contrast = await ui(`(() => {
+      const error = document.querySelector('#visual-editor .mermaid-error');
+      const rgb = value => value.match(/\\d+/g).slice(0, 3).map(Number);
+      const luminance = value => {
+        const [r, g, b] = rgb(value).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const fg = luminance(getComputedStyle(error).color);
+      const bg = luminance(getComputedStyle(error.closest('.mermaid-block')).backgroundColor);
+      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    })()`);
+    assert.ok(contrast >= 4.5, `${theme} Mermaid errors remain readable: ${contrast}`);
+  }
+  await action('source');
+  await writeFile(path.join(temporary, 'diagram-inner.md'), '```mermaid\nflowchart LR\n  Included --> Nested\n```\n');
+  await writeFile(path.join(temporary, 'diagram-outer.md'), '[!INCLUDE [Nested diagram](diagram-inner.md)]\n');
+  await sourceEdit('# Included diagram\n\n[!INCLUDE [Shared](diagram-outer.md)]\n');
+  await action('preview');
+  await waitFor(async () => ui("document.querySelector('.live-preview .mermaid-preview')?.dataset.mermaidTheme === 'dark'"), 'nested included Mermaid renders in live Preview');
+  await themeAction('light');
+  await waitFor(async () => ui("document.querySelector('.live-preview .mermaid-preview')?.dataset.mermaidTheme === 'light'"), 'nested included Mermaid changes theme in live Preview');
+  await action('visual');
+  await waitFor(async () => ui("document.querySelector('[data-lekh-include] .mermaid-preview')?.dataset.mermaidTheme === 'light'"), 'nested included Mermaid renders in Visual');
+  await themeAction('dark');
+  await waitFor(async () => ui("document.querySelector('[data-lekh-include] .mermaid-preview')?.dataset.mermaidTheme === 'dark'"), 'nested included Mermaid changes theme in Visual');
+  await action('source');
+  await sourceEdit('# Convert a code block\n\n```\nflowchart LR\n  A --> B\n```\n');
+  await action('visual');
+  await ui(`(() => {
+    const root = document.querySelector('#visual-editor .tiptap');
+    root.focus();
+    const text = root.querySelector('.code-block pre code').firstChild;
+    root.editor.commands.setTextSelection(root.editor.view.posAtDOM(text, text.textContent.indexOf('A --> B')));
+    root.querySelector('.code-language').click();
+    const search = document.querySelector('.code-language-picker:popover-open input');
+    search.value = 'mermaid';
+    search.dispatchEvent(new Event('input', {bubbles:true}));
+    document.querySelector('.code-language-picker:popover-open [data-language="mermaid"]').click();
+  })()`);
+  assert.equal(await ui("document.querySelector('#visual-editor .mermaid-block pre').hidden"), false, 'Converting a code block keeps its source editable');
+  await browser.call('Input.insertText', {text:'N'}, sessionId);
+  await waitFor(async () => ui("document.querySelector('#visual-editor .mermaid-block pre code').textContent.includes('NA --> B')"), 'typing after Mermaid language conversion');
   await action('source');
   await sourceEdit(content);
   await action('visual');
-  console.log('PASS: relative image asset storage/cancel, offline Mermaid Visual/live preview, invalid-diagram errors, and native PDF/Word diagram exports');
+  await themeAction(diagramInitialTheme);
+  console.log('PASS: Mermaid theme switching, source editing and keyboard entry, nested includes, errors, and native PDF/Word exports');
   await action('source');
   await sourceEdit(content + '\n![Local image](pixel.png)\n');
   await action('visual');
@@ -4529,7 +4695,7 @@ try {
   await ui("(() => {const root=document.querySelector('#visual-editor .tiptap');root.editor.chain().focus().setTextSelection(2).run();return true})()");
   await waitFor(async () => (await blockToolbar())?.actions[0][1] === true, 'Move up is disabled on the first block');
   await action('source');
-  assert.equal(await blockToolbar(), null, 'The block toolbar is Visual-only');
+  await waitFor(async () => (await blockToolbar()) === null, 'The block toolbar is Visual-only');
   await action('visual');
   console.log('PASS: floating block toolbar placement, labels, typing hide, edge states, duplicate/remove/move with focus kept, undo, and Visual-only display');
 

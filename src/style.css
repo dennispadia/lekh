@@ -273,6 +273,17 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; container-t
 .code-block-controls { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 0 10px 8px; user-select: none; }
 .code-block-controls > button { font-size: 11px; color: var(--muted); padding: 4px 8px; }
 .code-block-controls .code-language { display: block; min-width: 0; max-width: 80%; overflow: hidden; text-overflow: ellipsis; }
+.mermaid-preview { margin: 1em 0; padding: 14px 18px 22px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); }
+.mermaid-caption { display: block; color: var(--muted); font: 600 11px "Segoe UI", Arial, sans-serif; line-height: 22px; }
+.mermaid-preview img { display: block; max-width: 100%; height: auto; margin: 14px auto 0; }
+.mermaid-error { white-space: pre-wrap; padding: 12px; border: 1px solid currentColor; border-radius: 6px; color: #b42318; }
+:root[data-theme="dark"] .mermaid-error { color: #fde7e9; }
+.mermaid-block { position: relative; display: flex; flex-direction: column; background: var(--soft); }
+.mermaid-block > .mermaid-preview { order: 0; margin: 0; border: 0; background: transparent; }
+.tiptap .mermaid-block > pre { order: 1; border-top: 1px solid var(--line); }
+.mermaid-block > .code-block-controls { position: absolute; top: 8px; right: 10px; max-width: calc(100% - 85px); gap: 3px; padding: 0; }
+.mermaid-block .code-language { max-width: 150px; }
+.mermaid-block:not(.editing-diagram) .copy-code, .mermaid-block:not(.editing-diagram) .code-language { display: none; }
 .code-language-picker { position: fixed; inset: auto; margin: 0; width: min(285px, calc(100vw - 16px)); max-height: calc(100vh - 16px); padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--text); box-shadow: var(--shadow-pop); font: 13px "Segoe UI", Arial, sans-serif; }
 .code-language-picker input { width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--text); font: inherit; }
 .code-language-results { max-height: min(260px, calc(100vh - 100px)); overflow-y: auto; margin-top: 6px; }

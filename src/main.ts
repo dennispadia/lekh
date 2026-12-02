@@ -23,7 +23,7 @@ import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, tableMarkdown, validateTableSize } f
 import { syntaxCSS } from '../lib/highlight.js';
 import { LanguageCodeBlock } from './code-block.js';
 import { ContentsNode } from './contents-node.js';
-import { renderMermaidBlocks } from './diagrams.js';
+import { refreshMermaidTheme, renderMermaidBlocks } from './diagrams.js';
 import { ContextMenu } from './context-menu.js';
 import { GrammarHighlights } from './grammar-highlights.js';
 import { WritingAssistance } from './writing-assistance.js';
@@ -489,6 +489,7 @@ function updateThemeUI(): void {
     root.dataset.theme = theme;
     void root.offsetHeight;
     root.classList.remove('theme-switching');
+    refreshMermaidTheme();
   }
   const control = element<HTMLButtonElement>('theme-toggle');
   control.querySelector('span')!.textContent = theme === 'dark' ? 'Dark' : 'Light';
