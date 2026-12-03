@@ -185,7 +185,7 @@ async function runChecks() {
     { type: 'warning', message: 'This document uses relative image paths.', detail: 'Saving in another folder will not copy the image files. Copy the images to the same relative locations in the new folder, or cancel and use Insert image to embed them first.', buttons: ['Save in new folder', 'Cancel'], defaultId: 1, cancelId: 1 },
     { type: 'warning', message: 'Your document is safe, but the recent-file list could not be updated.', detail: 'The local history could not be written.' },
     { type: 'warning', message: 'The article was saved, but its shared selector file could not be remembered.', detail: 'Choose the shared file again after reopening this article.' },
-    { type: 'info', message: 'Lekh - Markdown editor', detail: 'Version 0.9.12\nA local-first Markdown editor. Built with Electron and Tiptap.\nNo account or cloud connection required.' },
+    { type: 'info', message: 'Lekh - Markdown editor', detail: 'Version 0.9.13\nA local-first Markdown editor. Built with Electron and Tiptap.\nNo account or cloud connection required.' },
     { type: 'error', message: 'Could not complete this action', detail: '<img src=x onerror=alert(1)>\n\nC:\\' + 'Long shared folder name\\'.repeat(30), buttons: ['Close'] },
   ];
   const dialogIds = await ui("[...document.querySelectorAll('dialog:not(#app-message-dialog)')].map(dialog => dialog.id)");

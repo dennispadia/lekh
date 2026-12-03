@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.9.13
 
 - Present Mermaid diagrams in theme-matched cards in Visual and Preview, with an editable source toggle in Visual and light-background PDF/Word exports.
 - Render Mermaid labels that use `<br>`/`<br/>` line breaks, as GitHub does, instead of rejecting the whole diagram. Other HTML remains blocked, and the error now quotes the blocked text.
+- Validate the genuine published 0.9.12 -> 0.9.13 installer upgrade, rollback, running-app recheck, same-version rejection and repair on a GitHub-hosted Windows runner.
 
 ## 0.9.12
 
