@@ -38,11 +38,11 @@ test('real upgrade operations require explicit consent and both exact hosted-run
   assert.doesNotMatch(script, /-Verb\s+RunAs|UACONLY\s*[,)]|AlwaysInstallElevated|DisableMSI|SuppressIces|SuppressValidation|taskkill|Stop-Process\s+-Name/i);
 });
 
-test('the only old installer is the immutable public 0.9.12 asset, verified before extraction', () => {
-  assert.ok(script.includes("$oldSetupUrl = 'https://github.com/dennispadia/lekh/releases/download/v0.9.12/Lekh-Markdown-editor-Setup-0.9.12-x64.exe'"));
-  assert.ok(script.includes("$oldSetupHash = 'dbfa5e66225eadb7fbb0c70335d6199bfdb5b13a9903e68b82c0cdf4c82879c1'"));
-  assert.ok(script.includes('$oldSetupBytes = 197643776L'));
-  assert.ok(script.includes("$manifest.version -cne '0.9.13'"));
+test('the only old installer is the immutable public 0.9.13 asset, verified before extraction', () => {
+  assert.ok(script.includes("$oldSetupUrl = 'https://github.com/dennispadia/lekh/releases/download/v0.9.13/Lekh-Markdown-editor-Setup-0.9.13-x64.exe'"));
+  assert.ok(script.includes("$oldSetupHash = 'c40f161dd0423dca308b0b67683db9e858c5851cea1bb28e9d2c5665691c5c8e'"));
+  assert.ok(script.includes('$oldSetupBytes = 197623296L'));
+  assert.ok(script.includes("$manifest.version -cne '0.9.14'"));
   const execution = script.slice(script.indexOf("\n    Write-Host 'Scope:"));
   inOrder(execution,
     'Invoke-WebRequest -UseBasicParsing -Uri $oldSetupUrl -OutFile $oldSetup -TimeoutSec 180 -UseDefaultCredentials:$false',
@@ -58,7 +58,7 @@ test('the only old installer is the immutable public 0.9.12 asset, verified befo
   inOrder(ready, 'Assert-HostedRunner', '-not $cleanRunnerVerified', 'Assert-AppNotRunning', 'Start-Process -FilePath $SetupPath');
   assert.doesNotMatch(ready, /Stop-Process|\.Kill\(|MsiConfigureProduct/);
   assert.ok(ready.includes("Wait-UpgradeSetup $setup 'open'"));
-  assert.ok(ready.includes("$status.Description -notlike '*0.9.12*'"), 'The running-app prompt identifies the installed release');
+  assert.ok(ready.includes("$status.Description -notlike '*0.9.13*'"), 'The running-app prompt identifies the installed release');
   assert.ok(ready.includes("$status.Primary.Current.Name -cne 'Check again'"));
   assert.ok(ready.includes("if (-not $states.Contains('upgrade') -and -not $states.Contains('preparing'))"),
     'a passing upgrade must actually expose the version-bearing state');
@@ -87,7 +87,7 @@ test('both embedded MSIs are validated for distinct identity, version and non-el
     "$_[0] -ine $upgradeCode",
   ]) assert.ok(validation.includes(guard), `Missing package guard: ${guard}`);
   const execution = script.slice(script.indexOf("\n    Write-Host 'Scope:"));
-  inOrder(execution, "Read-ValidatedMsi $oldMsi '0.9.12'", 'Read-ValidatedMsi $newMsi $manifest.version',
+  inOrder(execution, "Read-ValidatedMsi $oldMsi '0.9.13'", 'Read-ValidatedMsi $newMsi $manifest.version',
     '$old.ProductCode -ieq $new.ProductCode',
     '$newMsiHash = (Get-FileHash -LiteralPath $newMsi -Algorithm SHA256).Hash',
     '$newMsiHash -cne',

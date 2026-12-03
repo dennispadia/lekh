@@ -132,6 +132,8 @@ async function runChecks() {
     catch (diagnostic) { state = { unavailable: String(diagnostic) }; }
     throw new Error(`Startup editor state: ${JSON.stringify(state)}`, { cause: error });
   }
+  assert.deepEqual(await ui("(() => {const style=getComputedStyle(document.querySelector('#visual-editor .tiptap p'));return {font:style.fontFamily,size:style.fontSize,lineHeight:style.lineHeight}})()"),
+    {font:'"Segoe UI", Arial, sans-serif',size:'14px',lineHeight:'22px'}, 'Visual body typography matches the chosen document preview');
   const electron = "process.getBuiltinModule('module').createRequire(process.cwd() + '\\\\package.json')('electron')";
   await main.evaluate(`globalThis.smokeElectron = ${electron}`);
   await waitFor(async () => ui("document.querySelector('#app-message-dialog')?.open"), 'themed startup error');
@@ -185,7 +187,7 @@ async function runChecks() {
     { type: 'warning', message: 'This document uses relative image paths.', detail: 'Saving in another folder will not copy the image files. Copy the images to the same relative locations in the new folder, or cancel and use Insert image to embed them first.', buttons: ['Save in new folder', 'Cancel'], defaultId: 1, cancelId: 1 },
     { type: 'warning', message: 'Your document is safe, but the recent-file list could not be updated.', detail: 'The local history could not be written.' },
     { type: 'warning', message: 'The article was saved, but its shared selector file could not be remembered.', detail: 'Choose the shared file again after reopening this article.' },
-    { type: 'info', message: 'Lekh - Markdown editor', detail: 'Version 0.9.13\nA local-first Markdown editor. Built with Electron and Tiptap.\nNo account or cloud connection required.' },
+    { type: 'info', message: 'Lekh - Markdown editor', detail: 'Version 0.9.14\nA local-first Markdown editor. Built with Electron and Tiptap.\nNo account or cloud connection required.' },
     { type: 'error', message: 'Could not complete this action', detail: '<img src=x onerror=alert(1)>\n\nC:\\' + 'Long shared folder name\\'.repeat(30), buttons: ['Close'] },
   ];
   const dialogIds = await ui("[...document.querySelectorAll('dialog:not(#app-message-dialog)')].map(dialog => dialog.id)");
@@ -1955,6 +1957,94 @@ try {
   await main.evaluate('smokeChoice = 1');
   await menuAction('close-tab');
   console.log('PASS: row/column dialog from context menus, toolbar and shortcut action; cancellation, invalid dimensions, exact Visual/Source table shapes, and 1x1 minimum');
+
+  await action('new');
+  await action('source');
+  const cellTable = '# Open questions\n\n| # | Question | Owner | Proposed default |\n| --- | --- | --- | --- |\n| 1 | Which supported releases are in scope for the next update? | Release team | Support every published release and record exclusions in writing. |\n| 2 | When will the next package become available? | Engineering | Publish before the next certification cycle. |\n| 3 | Who owns validation and the test environment? | Validation team | Keep a record of the supported platform matrix. |\n';
+  await sourceEdit(cellTable);
+  await action('visual');
+  assert.equal(await ui("document.querySelectorAll('#visual-editor .table-cell-actions').length"), 16, 'Every header and body cell has actions');
+  const columnWidths = await ui("[...document.querySelector('#visual-editor tr').cells].map(cell => cell.getBoundingClientRect().width)");
+  assert.ok(columnWidths[0] < columnWidths[1] / 2 && columnWidths[0] < columnWidths[3] / 2, `Numbering auto-fits instead of using equal widths: ${columnWidths}`);
+  const cellMenu = '.editor-context-menu[aria-label="Table cell actions"]:popover-open';
+  const cellAction = async (label, cell = '#visual-editor tbody tr:nth-child(2) td:nth-child(2)') => {
+    await ui(`document.querySelector(${JSON.stringify(cell + ' .table-cell-actions')}).click()`);
+    await waitFor(async () => ui(`Boolean(document.querySelector(${JSON.stringify(cellMenu)}))`), 'cell action menu');
+    await clickControl(`${cellMenu} [data-context-label="${label}"]`);
+  };
+  await cellAction('Insert row above');
+  assert.equal(await ui("document.querySelectorAll('#visual-editor tr').length"), 5);
+  assert.equal(await ui("document.querySelector('#visual-editor tbody tr:nth-child(3) td').textContent"), '1', 'Insert above targets the clicked body cell');
+  await action('undo');
+  await cellAction('Insert column left');
+  assert.equal(await ui("document.querySelector('#visual-editor tr').cells.length"), 5);
+  await action('undo');
+  await cellAction('Align column center');
+  assert.equal(await ui("[...document.querySelectorAll('#visual-editor tr')].every(row => getComputedStyle(row.cells[1]).textAlign === 'center')"), true);
+  assert.match(await ui("document.querySelector('#visual-editor .tiptap').editor.getMarkdown()"), /:-+:/, 'Column alignment is written to Markdown');
+  await action('undo');
+
+  const resizeStart = await ui("(() => {const cell=document.querySelector('#visual-editor tr').cells[0]; cell.scrollIntoView({block:'center'}); const r=cell.getBoundingClientRect();return {x:r.right-1,y:r.top+r.height/2,width:r.width}})()");
+  await browser.call('Input.dispatchMouseEvent', {type:'mouseMoved',x:resizeStart.x,y:resizeStart.y}, sessionId);
+  await waitFor(async () => ui("Boolean(document.querySelector('#visual-editor .column-resize-handle'))"), 'column border resize handle');
+  await browser.call('Input.dispatchMouseEvent', {type:'mousePressed',x:resizeStart.x,y:resizeStart.y,button:'left',buttons:1,clickCount:1}, sessionId);
+  await browser.call('Input.dispatchMouseEvent', {type:'mouseMoved',x:resizeStart.x+100,y:resizeStart.y,button:'left',buttons:1}, sessionId);
+  await browser.call('Input.dispatchMouseEvent', {type:'mouseReleased',x:resizeStart.x+100,y:resizeStart.y,button:'left',buttons:0,clickCount:1}, sessionId);
+  await waitFor(async () => ui("Boolean(document.querySelector('#visual-editor colgroup col')?.style.width)"), 'dragged column width stored');
+  assert.ok(await ui("document.querySelector('#visual-editor tr').cells[0].getBoundingClientRect().width") > resizeStart.width + 60, 'Dragging changes the rendered column width, not just its attribute');
+  await delay(600);
+  await cellAction('Auto-fit columns');
+  const restoredWidth = await ui("document.querySelector('#visual-editor tr').cells[0].getBoundingClientRect().width");
+  const fittedLayout = await ui("(() => ({widths:[...document.querySelector('#visual-editor tr').cells].map(cell=>cell.getBoundingClientRect().width),columnWidths:[...document.querySelector('#visual-editor colgroup').children].map(col=>col.style.width),cellWidths:[...document.querySelectorAll('#visual-editor tr')].map(row=>[...row.cells].map(cell=>cell.getAttribute('colwidth')))}))()");
+  assert.ok(Math.abs(restoredWidth - columnWidths[0]) < 3, `Auto-fit restores the narrow numbering column: initial=${columnWidths}, after=${JSON.stringify(fittedLayout)}`);
+  await action('undo');
+  assert.ok(await ui("document.querySelector('#visual-editor tr').cells[0].getBoundingClientRect().width") > resizeStart.width + 60, 'Undo restores the dragged width');
+  assert.ok(await ui("document.querySelector('#visual-editor colgroup col').style.width"), 'Undo restores the explicit column width');
+  await action('redo');
+  assert.ok(Math.abs(await ui("document.querySelector('#visual-editor tr').cells[0].getBoundingClientRect().width") - columnWidths[0]) < 3, 'Redo restores Auto-fit');
+  assert.equal(await ui("[...document.querySelectorAll('#visual-editor colgroup col')].every(col => !col.style.width)"), true, 'Redo clears the rendered column widths');
+  await cellAction('Delete row');
+  assert.equal(await ui("document.querySelectorAll('#visual-editor tr').length"), 3);
+  await action('undo');
+  await cellAction('Delete column');
+  assert.equal(await ui("document.querySelector('#visual-editor tr').cells.length"), 3);
+  await action('undo');
+
+  await clickControl('#visual-editor tbody tr:nth-child(2) td:nth-child(2) p');
+  await browser.call('Input.dispatchKeyEvent', {type:'keyDown',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40,modifiers:1}, sessionId);
+  await browser.call('Input.dispatchKeyEvent', {type:'keyUp',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40,modifiers:1}, sessionId);
+  await waitFor(async () => ui(`Boolean(document.querySelector(${JSON.stringify(cellMenu)}))`), 'keyboard cell actions');
+  assert.equal(await ui("document.activeElement?.getAttribute('data-context-label')"), 'Insert row above');
+  await browser.call('Input.dispatchKeyEvent', {type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27}, sessionId);
+  await browser.call('Input.dispatchKeyEvent', {type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27}, sessionId);
+  assert.equal(await ui(`Boolean(document.querySelector(${JSON.stringify(cellMenu)}))`), false);
+  if (process.env.LEKH_SCREENSHOT) {
+    await ui("document.querySelector('#visual-editor tbody tr:nth-child(2) td:nth-child(2) .table-cell-actions').click()");
+    const screenshot = await browser.call('Page.captureScreenshot', {format:'png'}, sessionId);
+    await writeFile(path.join(path.dirname(process.env.LEKH_SCREENSHOT), 'table-cell-actions.png'), Buffer.from(screenshot.data, 'base64'));
+    await browser.call('Input.dispatchKeyEvent', {type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27}, sessionId);
+  }
+  await cellAction('Delete table');
+  assert.equal(await ui("document.querySelectorAll('#visual-editor table').length"), 0);
+  await action('undo');
+  assert.equal(await ui("document.querySelectorAll('#visual-editor table').length"), 1);
+  await ui(`(() => {
+    const editor = document.querySelector('#visual-editor .tiptap').editor;
+    editor.commands.setContent({type:'doc',content:[{type:'table',content:[{type:'tableRow',content:[
+      {type:'tableHeader',attrs:{colspan:2,colwidth:[90,130]},content:[{type:'paragraph'}]},
+      {type:'tableHeader',attrs:{colwidth:[170]},content:[{type:'paragraph'}]}
+    ]}]}]});
+  })()`);
+  assert.deepEqual(await ui("[...document.querySelectorAll('#visual-editor colgroup col')].map(col => col.style.width)"), ['90px', '130px', '170px']);
+  await ui(`(() => {
+    const editor = document.querySelector('#visual-editor .tiptap').editor;
+    const cell = editor.state.doc.nodeAt(2);
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(2, undefined, {...cell.attrs,colwidth:[0,130]}));
+  })()`);
+  assert.deepEqual(await ui("[...document.querySelectorAll('#visual-editor colgroup col')].map(col => col.style.width)"), ['', '130px', '170px'], 'Clearing one spanned column preserves the other explicit widths');
+  await main.evaluate('smokeChoice = 1');
+  await menuAction('close-tab');
+  console.log('PASS: per-cell actions, Markdown alignment, auto-fit, resizing and undo/redo, spanned columns, and keyboard menu');
 
   await action('new');
   await action('source');

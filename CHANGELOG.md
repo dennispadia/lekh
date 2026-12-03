@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.14
+
+- Add themed table-cell action menus, content-based Visual column widths, and draggable column borders. Column alignment is saved in Markdown; manual widths are editing-session layout only.
+- Use 14 px Segoe UI text with 22 px line spacing in Visual and Preview.
+- Gate publication on the genuine published 0.9.13 -> 0.9.14 installer upgrade, rollback, running-app recheck, same-version rejection and repair on a GitHub-hosted Windows runner.
+
 ## 0.9.13
 
 - Present Mermaid diagrams in theme-matched cards in Visual and Preview, with an editable source toggle in Visual and light-background PDF/Word exports.

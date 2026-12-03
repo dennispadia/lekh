@@ -3,6 +3,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { TableKit } from '@tiptap/extension-table';
+import { AutoFitTableView, TableCellActions } from './table-actions.js';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import { Markdown } from '@tiptap/markdown';
@@ -815,7 +816,7 @@ function createEditor(content: string, id = documentId, host = visual): Editor {
       reportError: message => notify(message, true),
     }),
     LocalImage.configure({ allowBase64: true }),
-    TableKit.configure({ table: { resizable: false } }),
+    TableKit.configure({ table: { resizable: true, cellMinWidth: 36, View: AutoFitTableView } }), TableCellActions,
     TaskList, TaskItem.configure({ nested: true }), ContentsNode,
     AlertNode.configure({ schema: () => created.schema }),
     DetailsNode.configure({ schema: () => created.schema }),

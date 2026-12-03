@@ -13,13 +13,18 @@ export class ContextMenu {
   private readonly triggers = new Map<HTMLElement, HTMLButtonElement>();
   private origin: HTMLElement | null = null;
   private execute: (command: string) => void = () => {};
+  private readonly dismiss = () => this.hide();
 
-  constructor(private readonly icon: (name: ContextIcon) => string) {
-    this.root.id = 'editor-context-menu';
+  constructor(private readonly icon: (name: ContextIcon) => string, private readonly options: {
+    id?: string;
+    label?: string;
+    itemIcon?: (name: string) => string;
+  } = {}) {
+    this.root.id = options.id ?? 'editor-context-menu';
     this.root.className = 'editor-context-menu';
     this.root.popover = 'auto';
     this.root.setAttribute('role', 'menu');
-    this.root.setAttribute('aria-label', 'Edit Markdown');
+    this.root.setAttribute('aria-label', options.label ?? 'Edit Markdown');
     document.body.append(this.root);
     this.root.addEventListener('mousedown', event => event.preventDefault());
     this.root.addEventListener('click', event => event.stopPropagation());
@@ -27,8 +32,15 @@ export class ContextMenu {
     this.root.addEventListener('toggle', () => {
       if (!this.root.matches(':popover-open')) this.closeSubmenus();
     });
-    window.addEventListener('resize', () => this.hide());
-    window.addEventListener('blur', () => this.hide());
+    window.addEventListener('resize', this.dismiss);
+    window.addEventListener('blur', this.dismiss);
+  }
+
+  destroy(): void {
+    this.hide();
+    window.removeEventListener('resize', this.dismiss);
+    window.removeEventListener('blur', this.dismiss);
+    this.root.remove();
   }
 
   hide(restoreFocus = false): void {
@@ -89,7 +101,7 @@ export class ContextMenu {
     if (item.description) { control.title = item.description; control.setAttribute('aria-description', item.description); }
     const label = document.createElement('span');
     label.className = 'context-menu-label';
-    if (item.icon) label.insertAdjacentHTML('beforeend', publishingIcon(item.icon));
+    if (item.icon) label.insertAdjacentHTML('beforeend', this.options.itemIcon?.(item.icon) ?? publishingIcon(item.icon));
     const text = document.createElement('span');
     text.textContent = item.label;
     label.append(text);
